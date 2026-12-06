@@ -1,0 +1,6 @@
+{
+  "name": "OBVERSE",
+  "description": "Interactive full-viewport fashion lookbook slider with shoppable hotspots, macro zoom lens, and live currency switching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
