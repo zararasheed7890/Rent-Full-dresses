@@ -112,6 +112,11 @@ body.fs .layers-wrap {
   display: block;
 }
 
+.fig-img.framed {
+  border-radius: 3px;
+  box-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.28);
+}
+
 .fig-shadow {
   position: absolute;
   border-radius: 50%;
@@ -599,26 +604,153 @@ body.fs .info {
   background: rgba(255, 255, 255, 0.85);
 }
 
-/* Bottom-right Collab mark */
-.collab-mark {
+/* Bottom-right Animated Next Dress Preview Card */
+.next-dress-btn {
   position: fixed;
   right: var(--pad);
-  bottom: clamp(26px, 4.2vh, 44px);
-  text-align: center;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.24em;
-  line-height: 1.6;
-  color: #9a9a9a;
-  z-index: 30;
-  pointer-events: none;
-  text-transform: uppercase;
-  transition: clip-path 1s var(--ease), transform 1s var(--ease);
+  bottom: clamp(22px, 3.8vh, 42px);
+  z-index: 32;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: right;
+  pointer-events: auto;
+  transition: clip-path 1s var(--ease), transform 0.6s var(--out);
 }
 
-body.fs .collab-mark {
+body.fs .next-dress-btn {
   clip-path: inset(100% 0 0 0);
   transform: translateY(20px);
+  pointer-events: none;
+}
+
+.next-dress-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-bottom: 4px;
+}
+
+.next-dress-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.next-dress-arrow {
+  display: inline-block;
+  font-size: 11px;
+  color: var(--ink);
+  transition: transform 0.45s var(--out);
+}
+
+.next-dress-btn:hover .next-dress-arrow {
+  transform: translate(3px, -2px);
+}
+
+.next-dress-name {
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: var(--ink);
+  max-width: 155px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.next-dress-poses {
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.next-dress-thumb {
+  position: relative;
+  width: 74px;
+  height: 100px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, #f5f5f5 0%, #dedede 100%);
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  box-shadow: 0 14px 32px -14px rgba(0, 0, 0, 0.28);
+  flex-shrink: 0;
+  transition: transform 0.55s var(--out), border-color 0.35s var(--out), box-shadow 0.55s var(--out);
+}
+
+.next-dress-btn:hover .next-dress-thumb {
+  transform: translateY(-4px) scale(1.03);
+  border-color: rgba(0, 0, 0, 0.36);
+  box-shadow: 0 20px 38px -14px rgba(0, 0, 0, 0.36);
+}
+
+.next-dress-btn:active .next-dress-thumb {
+  transform: translateY(-1px) scale(0.98);
+}
+
+.next-dress-thumb-wipe {
+  position: absolute;
+  inset: 0;
+  animation: nextThumbWipe 0.78s var(--ease) both;
+}
+
+@keyframes nextThumbWipe {
+  0% {
+    clip-path: inset(100% 0 0 0);
+    transform: translateY(14%) scale(1.08);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+.next-dress-thumb img {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 94%;
+  width: auto;
+  max-width: none;
+  transform: translateX(-50%);
+  object-fit: contain;
+  pointer-events: none;
+  animation: nextThumbFloat 5.2s ease-in-out infinite alternate;
+}
+
+@keyframes nextThumbFloat {
+  0% {
+    transform: translateX(-50%) translateY(0px) scale(1);
+  }
+  100% {
+    transform: translateX(-50%) translateY(-4px) scale(1.03);
+  }
+}
+
+.next-dress-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.75s var(--ease);
+  pointer-events: none;
+}
+
+.next-dress-btn:hover .next-dress-sheen {
+  transform: translateX(120%);
 }
 
 /* Bottom-center Hint & Dots */
@@ -1088,8 +1220,8 @@ body.fs .hint {
 
 .index-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(12px, 1.8vw, 24px);
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: clamp(12px, 1.6vw, 22px);
   flex: 1;
   min-height: 0;
 }
@@ -1366,6 +1498,16 @@ body.rec .cursor-label {
   .nav {
     padding: 18px 16px;
   }
+  .brand-box {
+    width: auto;
+    margin-right: 10px;
+  }
+  .nav-right {
+    gap: 12px;
+  }
+  .u-link {
+    font-size: 12px;
+  }
   .account-btn,
   .fs-btn {
     display: none;
@@ -1381,15 +1523,28 @@ body.rec .cursor-label {
   }
   .info {
     left: 16px;
-    right: 16px;
-    bottom: 20px;
+    right: 170px;
+    bottom: 24px;
     width: auto;
   }
   .info-title {
-    font-size: 16px;
+    font-size: 15.5px;
   }
-  .collab-mark {
+  .next-dress-btn {
+    right: 16px;
+    bottom: 18px;
+    gap: 9px;
+  }
+  .next-dress-name {
+    font-size: 11.5px;
+    max-width: 96px;
+  }
+  .next-dress-poses {
     display: none;
+  }
+  .next-dress-thumb {
+    width: 52px;
+    height: 72px;
   }
   .hint {
     top: 72px;

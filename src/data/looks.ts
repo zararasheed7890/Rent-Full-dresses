@@ -1,67 +1,213 @@
-import type { BBox } from '../lib/matte';
+import type { BBox, MatteMode } from '../lib/matte';
 
 export interface DressPose {
-  id: number;
+  id: string;
   num: string;
   poseTitle: string;
-  poseDetail: string;
-  fabricLine1: string;
-  fabricLine2: string;
   rawImg: string;
   fallbackBox: BBox;
+  matteMode: MatteMode;
 }
 
-export const DRESS_NAME = 'Mint Green Lace Maxi';
+export interface DressCollectionItem {
+  id: string;
+  num: string;
+  name: string;
+  markLines: [string, string, string];
+  poses: DressPose[];
+}
 
-export const POSES: DressPose[] = [
+export const DRESSES: DressCollectionItem[] = [
   {
-    id: 1,
+    id: 'mint-green-lace-maxi',
     num: '01',
-    poseTitle: 'Front Silhouette',
-    poseDetail: 'Full-length poised stance',
-    fabricLine1: 'Corded floral lace · Silk lining',
-    fabricLine2: 'Beaded scoop neckline · Pearl belt',
-    rawImg: '/src/assets/images/obverse_look_01_front_1796559555609.jpg',
-    fallbackBox: [0.23, 0.015, 0.76, 0.985],
+    name: 'Mint Green Lace Maxi',
+    markLines: ['MINT', 'GREEN', 'MAXI'],
+    poses: [
+      {
+        id: 'mint-01',
+        num: '01',
+        poseTitle: 'Front Silhouette',
+        rawImg: '/src/assets/cutouts/mint-01.png',
+        fallbackBox: [0.2344, 0.0117, 0.7623, 0.99],
+        matteMode: 'none',
+      },
+      {
+        id: 'mint-02',
+        num: '02',
+        poseTitle: 'Three-Quarter Stride',
+        rawImg: '/src/assets/cutouts/mint-02.png',
+        fallbackBox: [0.029, 0.0092, 0.8281, 0.9883],
+        matteMode: 'none',
+      },
+      {
+        id: 'mint-03',
+        num: '03',
+        poseTitle: 'Bodice & Pleat Detail',
+        rawImg: '/src/assets/cutouts/mint-03.png',
+        fallbackBox: [0.0792, 0.0092, 0.7801, 0.9908],
+        matteMode: 'none',
+      },
+      {
+        id: 'mint-04',
+        num: '04',
+        poseTitle: 'Seamless Back Turn',
+        rawImg: '/src/assets/cutouts/mint-04.png',
+        fallbackBox: [0.1217, 0.01, 0.8326, 0.99],
+        matteMode: 'none',
+      },
+      {
+        id: 'mint-05',
+        num: '05',
+        poseTitle: 'Full Circular Flare',
+        rawImg: '/src/assets/cutouts/mint-05.png',
+        fallbackBox: [0.0112, 0.0158, 0.99, 0.985],
+        matteMode: 'none',
+      },
+    ],
   },
   {
-    id: 2,
+    id: 'rose-blush-floral-gown',
     num: '02',
-    poseTitle: 'Three-Quarter Stride',
-    poseDetail: 'Flowing skirt in motion',
-    fabricLine1: 'Sheer botanical lace sleeves',
-    fabricLine2: 'Pearl & brass drop waist tassels',
-    rawImg: '/src/assets/images/obverse_look_02_walk_1796559556448.jpg',
-    fallbackBox: [0.03, 0.015, 0.83, 0.985],
+    name: 'Rose Blush Floral Gown',
+    markLines: ['ROSE', 'BLUSH', 'GOWN'],
+    poses: [
+      {
+        id: 'rose-01',
+        num: '01',
+        poseTitle: 'Front Coat Silhouette',
+        rawImg: '/src/assets/cutouts/rose-01.png',
+        fallbackBox: [0.0826, 0.0075, 0.9989, 0.99],
+        matteMode: 'none',
+      },
+      {
+        id: 'rose-02',
+        num: '02',
+        poseTitle: 'Three-Quarter Stride',
+        rawImg: '/src/assets/cutouts/rose-02.png',
+        fallbackBox: [0.1574, 0.0283, 0.9844, 0.9775],
+        matteMode: 'none',
+      },
+    ],
   },
   {
-    id: 3,
+    id: 'midnight-navy-gold-gown',
     num: '03',
-    poseTitle: 'Bodice & Pleat Detail',
-    poseDetail: 'Sculpted waist & drape',
-    fabricLine1: 'Micro-seed silver neckline trim',
-    fabricLine2: 'Radial multi-panel lace skirt',
-    rawImg: '/src/assets/images/obverse_look_03_poised_1796559556994.jpg',
-    fallbackBox: [0.08, 0.015, 0.78, 0.985],
+    name: 'Midnight Navy Gold Gown',
+    markLines: ['NAVY', 'GOLD', 'GOWN'],
+    poses: [
+      {
+        id: 'navy-01',
+        num: '01',
+        poseTitle: 'Front Slit Silhouette',
+        rawImg: '/src/assets/cutouts/navy-01.png',
+        fallbackBox: [0.0491, 0.005, 0.9029, 0.9992],
+        matteMode: 'none',
+      },
+      {
+        id: 'navy-02',
+        num: '02',
+        poseTitle: 'Chiffon Border Stride',
+        rawImg: '/src/assets/cutouts/navy-02.png',
+        fallbackBox: [0.058, 0.0092, 0.8348, 0.98],
+        matteMode: 'none',
+      },
+    ],
   },
   {
-    id: 4,
+    id: 'plum-velvet-sequin-gown',
     num: '04',
-    poseTitle: 'Back & Shoulder Turn',
-    poseDetail: 'Three-quarter rear drape',
-    fabricLine1: 'Seamless floral lace back',
-    fabricLine2: 'Scalloped floral eyelash hem',
-    rawImg: '/src/assets/images/obverse_look_04_plain_back_1796587923332.jpg',
-    fallbackBox: [0.12, 0.015, 0.83, 0.985],
+    name: 'Plum Velvet Sequin Gown',
+    markLines: ['PLUM', 'VELVET', 'COAT'],
+    poses: [
+      {
+        id: 'plum-01',
+        num: '01',
+        poseTitle: 'Open Coat Front',
+        rawImg: '/src/assets/cutouts/plum-01.png',
+        fallbackBox: [0.1641, 0.0058, 0.8929, 0.98],
+        matteMode: 'none',
+      },
+      {
+        id: 'plum-02',
+        num: '02',
+        poseTitle: 'Sequin Back Flow',
+        rawImg: '/src/assets/cutouts/plum-02.png',
+        fallbackBox: [0.0446, 0.0083, 0.9542, 0.9942],
+        matteMode: 'none',
+      },
+    ],
   },
   {
-    id: 5,
+    id: 'onyx-angrakha-maxi',
     num: '05',
-    poseTitle: 'Full Circular Flare',
-    poseDetail: 'Wide sweeping hem spread',
-    fabricLine1: 'Weightless organza underlayer',
-    fabricLine2: '360-degree pleated lace flare',
-    rawImg: '/src/assets/images/obverse_look_05_flare_1796559559312.jpg',
-    fallbackBox: [0.02, 0.015, 0.98, 0.985],
+    name: 'Onyx Angrakha Maxi',
+    markLines: ['ONYX', 'GOTA', 'MAXI'],
+    poses: [
+      {
+        id: 'onyx-01',
+        num: '01',
+        poseTitle: 'Studio Stride',
+        rawImg: '/src/assets/cutouts/onyx-01.png',
+        fallbackBox: [0.1339, 0.01, 0.8371, 0.9858],
+        matteMode: 'none',
+      },
+      {
+        id: 'onyx-02',
+        num: '02',
+        poseTitle: 'Angled Editorial Look',
+        rawImg: '/src/assets/cutouts/onyx-02.png',
+        fallbackBox: [0.0971, 0.0092, 0.7578, 0.985],
+        matteMode: 'none',
+      },
+    ],
+  },
+  {
+    id: 'taupe-gold-brocade-gown',
+    num: '06',
+    name: 'Taupe Gold Brocade Gown',
+    markLines: ['TAUPE', 'BROCADE', 'GOWN'],
+    poses: [
+      {
+        id: 'taupe-01',
+        num: '01',
+        poseTitle: 'Asymmetric Tunic Front',
+        rawImg: '/src/assets/cutouts/taupe-01.png',
+        fallbackBox: [0.173, 0.0083, 0.8873, 0.9808],
+        matteMode: 'none',
+      },
+      {
+        id: 'taupe-02',
+        num: '02',
+        poseTitle: 'Brocade Flare Turn',
+        rawImg: '/src/assets/cutouts/taupe-02.png',
+        fallbackBox: [0.026, 0.0083, 0.9754, 0.985],
+        matteMode: 'none',
+      },
+    ],
+  },
+  {
+    id: 'noir-gold-floral-gown',
+    num: '07',
+    name: 'Noir Gold Floral Gown',
+    markLines: ['NOIR', 'FLORAL', 'GOWN'],
+    poses: [
+      {
+        id: 'noir-01',
+        num: '01',
+        poseTitle: 'Front Button Placket',
+        rawImg: '/src/assets/cutouts/noir-01.png',
+        fallbackBox: [0.0748, 0.0042, 0.8672, 0.9867],
+        matteMode: 'none',
+      },
+      {
+        id: 'noir-02',
+        num: '02',
+        poseTitle: 'Scalloped Hem Pose',
+        rawImg: '/src/assets/cutouts/noir-02.png',
+        fallbackBox: [0.077, 0.0058, 0.8672, 0.99],
+        matteMode: 'none',
+      },
+    ],
   },
 ];

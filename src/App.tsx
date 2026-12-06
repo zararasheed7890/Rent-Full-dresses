@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DRESS_NAME, POSES } from './data/looks';
+import { DRESSES, type DressCollectionItem, type DressPose } from './data/looks';
 import { processStudioCutout, type BBox, type MattedAsset } from './lib/matte';
 
 interface AssetState {
@@ -80,16 +80,27 @@ export default function App() {
     []
   );
 
-  // Preloaded & matted pose assets
-  const [assets, setAssets] = useState<Record<number, AssetState>>(() => {
-    const initial: Record<number, AssetState> = {};
-    POSES.forEach((pose, i) => {
-      initial[i] = {
-        src: pose.rawImg,
-        width: 1050,
-        height: 1400,
-        box: pose.fallbackBox,
-      };
+  // Support optional ?dress=<id> query param
+  const initialDressIdx = useMemo(() => {
+    if (typeof window === 'undefined') return 0;
+    const id = new URLSearchParams(window.location.search).get('dress');
+    if (!id) return 0;
+    const found = DRESSES.findIndex((d) => d.id === id);
+    return found >= 0 ? found : 0;
+  }, []);
+
+  // Preloaded & matted pose assets keyed by pose.id
+  const [assets, setAssets] = useState<Record<string, AssetState>>(() => {
+    const initial: Record<string, AssetState> = {};
+    DRESSES.forEach((dress) => {
+      dress.poses.forEach((pose) => {
+        initial[pose.id] = {
+          src: pose.rawImg,
+          width: 1050,
+          height: 1400,
+          box: pose.fallbackBox,
+        };
+      });
     });
     return initial;
   });
@@ -106,13 +117,22 @@ export default function App() {
   const [loaderDone, setLoaderDone] = useState(isRec);
   const [introStarted, setIntroStarted] = useState(isRec);
 
-  // Slide state
-  const [currIdx, setCurrIdx] = useState(0);
-  const [prevIdx, setPrevIdx] = useState<number | null>(null);
+  // Active dress & pose state (transitioning between any { dressIdx, poseIdx } pair)
+  const [currTarget, setCurrTarget] = useState<{ dressIdx: number; poseIdx: number }>({
+    dressIdx: initialDressIdx,
+    poseIdx: 0,
+  });
+  const [prevTarget, setPrevTarget] = useState<{ dressIdx: number; poseIdx: number } | null>(
+    null
+  );
+  const [wordmarkDressIdx, setWordmarkDressIdx] = useState(initialDressIdx);
+  const [infoDressIdx, setInfoDressIdx] = useState(initialDressIdx);
   const [isBusy, setIsBusy] = useState(false);
 
-  // Index overlay & fullscreen
-  const [indexOpen, setIndexOpen] = useState(false);
+  // Overlays: Dress Collection ("Dresses") vs Current Dress Poses ("Poses") & quick dropdown
+  const [dressesOpen, setDressesOpen] = useState(false);
+  const [posesOpen, setPosesOpen] = useState(false);
+  const [dressMenuOpen, setDressMenuOpen] = useState(false);
   const [isFs, setIsFs] = useState(false);
   const fsSpanRef = useRef<HTMLSpanElement | null>(null);
 
@@ -162,7 +182,7 @@ export default function App() {
 
   // Text swap refs
   const infoTitleRef = useRef<HTMLSpanElement | null>(null);
-  const markRef = useRef<HTMLDivElement | null>(null);
+  const markRef = useRef<HTMLButtonElement | null>(null);
 
   // Intro refs
   const loaderWordRef = useRef<HTMLDivElement | null>(null);
@@ -191,7 +211,7 @@ export default function App() {
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  // Preload & alpha-matte all 5 pose images + run intro
+  // Preload & alpha-matte all poses across all 7 dresses + run intro
   useEffect(() => {
     let cancelled = false;
     const objectUrls: string[] = [];
@@ -219,7 +239,7 @@ export default function App() {
         inners.forEach((el, idx) => {
           el.animate(
             [{ transform: 'translateY(108%)' }, { transform: 'translateY(0)' }],
-            { duration: 950, delay: idx * 30, easing: OUT, fill: 'both' }
+            { duration: 950, delay: idx * 28, easing: OUT, fill: 'both' }
           );
         });
       }
@@ -228,7 +248,7 @@ export default function App() {
         if (!el) return;
         el.animate(
           [{ transform: 'translateY(-120%)' }, { transform: 'translateY(0)' }],
-          { duration: 780, delay: idx * 50, easing: OUT, fill: 'both' }
+          { duration: 780, delay: idx * 45, easing: OUT, fill: 'both' }
         );
       });
 
@@ -273,20 +293,21 @@ export default function App() {
     };
 
     const loadAll = async () => {
+      const allPoses = DRESSES.flatMap((d) => d.poses);
       const results = await Promise.all(
-        POSES.map((pose, idx) =>
-          processStudioCutout(pose.rawImg, pose.fallbackBox).then((res) => ({
-            idx,
+        allPoses.map((pose) =>
+          processStudioCutout(pose.rawImg, pose.fallbackBox, pose.matteMode).then((res) => ({
+            id: pose.id,
             res,
           }))
         )
       );
       if (cancelled) return;
 
-      const map: Record<number, AssetState> = {};
-      results.forEach(({ idx, res }: { idx: number; res: MattedAsset }) => {
+      const map: Record<string, AssetState> = {};
+      results.forEach(({ id, res }: { id: string; res: MattedAsset }) => {
         if (res.src.startsWith('blob:')) objectUrls.push(res.src);
-        map[idx] = res;
+        map[id] = res;
       });
       setAssets(map);
     };
@@ -370,23 +391,35 @@ export default function App() {
 
   useEffect(() => {
     fitWordmark();
-  }, [fitWordmark]);
+  }, [fitWordmark, wordmarkDressIdx]);
 
-  // Slide transition go(nextIdx, explicitDir)
-  const go = useCallback(
-    (targetIdx: number, explicitDir?: 1 | -1) => {
+  // Unified transition: go to any { dressIdx, poseIdx }
+  const navigateTo = useCallback(
+    (nextDressIdx: number, nextPoseIdx: number, explicitDir?: 1 | -1) => {
       if (isBusy) return;
-      const total = POSES.length;
-      const next = ((targetIdx % total) + total) % total;
-      if (next === currIdx) return;
+      const dIdx = ((nextDressIdx % DRESSES.length) + DRESSES.length) % DRESSES.length;
+      const poseCount = DRESSES[dIdx].poses.length;
+      const pIdx = ((nextPoseIdx % poseCount) + poseCount) % poseCount;
 
-      const dir: 1 | -1 = explicitDir ?? (next > currIdx ? 1 : -1);
+      if (dIdx === currTarget.dressIdx && pIdx === currTarget.poseIdx) return;
+
+      const dressChanged = dIdx !== currTarget.dressIdx;
+      const dir: 1 | -1 =
+        explicitDir ??
+        (dressChanged
+          ? dIdx > currTarget.dressIdx
+            ? 1
+            : -1
+          : pIdx > currTarget.poseIdx
+          ? 1
+          : -1);
 
       setIsBusy(true);
-      setPrevIdx(currIdx);
-      setCurrIdx(next);
+      setDressMenuOpen(false);
+      setPrevTarget(currTarget);
+      setCurrTarget({ dressIdx: dIdx, poseIdx: pIdx });
 
-      // Subtle rolling wave on background wordmark letters
+      // Wordmark roll (full swap when dress changes, gentle wave when pose changes)
       if (wordmarkRef.current) {
         const chars = wordmarkRef.current.querySelectorAll<HTMLElement>('.ch > i');
         chars.forEach((el, idx) => {
@@ -396,31 +429,67 @@ export default function App() {
               { transform: `translateY(${dir === 1 ? -105 : 105}%)` },
             ],
             { duration: 480, delay: idx * 12, easing: EXIT, fill: 'both' }
-          ).onfinish = () => {
-            el.animate(
-              [
-                { transform: `translateY(${dir === 1 ? 105 : -105}%)` },
-                { transform: 'translateY(0)' },
-              ],
-              { duration: 820, delay: idx * 16, easing: OUT, fill: 'both' }
-            );
-          };
+          );
         });
+        window.setTimeout(() => {
+          if (dressChanged) setWordmarkDressIdx(dIdx);
+          requestAnimationFrame(() => {
+            if (!wordmarkRef.current) return;
+            const newChars = wordmarkRef.current.querySelectorAll<HTMLElement>('.ch > i');
+            newChars.forEach((el, idx) => {
+              el.animate(
+                [
+                  { transform: `translateY(${dir === 1 ? 105 : -105}%)` },
+                  { transform: 'translateY(0)' },
+                ],
+                { duration: 840, delay: idx * 18, easing: OUT, fill: 'both' }
+              );
+            });
+          });
+        }, 420);
+      } else if (dressChanged) {
+        setWordmarkDressIdx(dIdx);
       }
 
-      // Bottom-right pose mark wipe
-      if (markRef.current) {
-        markRef.current.animate(
-          [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }],
-          { duration: 450, easing: EXIT, fill: 'both' }
-        ).onfinish = () => {
-          if (markRef.current) {
-            markRef.current.animate(
-              [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-              { duration: 650, easing: OUT, fill: 'both' }
-            );
-          }
-        };
+      // Bottom-left title + bottom-right mark swap when switching dresses
+      if (dressChanged) {
+        if (infoTitleRef.current) {
+          infoTitleRef.current.animate(
+            [
+              { transform: 'translateY(0)' },
+              { transform: `translateY(${dir === 1 ? -110 : 110}%)` },
+            ],
+            { duration: 420, easing: EXIT, fill: 'both' }
+          );
+          window.setTimeout(() => {
+            setInfoDressIdx(dIdx);
+            requestAnimationFrame(() => {
+              infoTitleRef.current?.animate(
+                [
+                  { transform: `translateY(${dir === 1 ? 110 : -110}%)` },
+                  { transform: 'translateY(0)' },
+                ],
+                { duration: 760, easing: OUT, fill: 'both' }
+              );
+            });
+          }, 450);
+        } else {
+          setInfoDressIdx(dIdx);
+        }
+
+        if (markRef.current) {
+          markRef.current.animate(
+            [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }],
+            { duration: 450, easing: EXIT, fill: 'both' }
+          ).onfinish = () => {
+            if (markRef.current) {
+              markRef.current.animate(
+                [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
+                { duration: 650, easing: OUT, fill: 'both' }
+              );
+            }
+          };
+        }
       }
 
       requestAnimationFrame(() => {
@@ -476,13 +545,29 @@ export default function App() {
       });
 
       window.setTimeout(() => {
-        setPrevIdx(null);
+        setPrevTarget(null);
         setIsBusy(false);
         currLayerRef.current?.getAnimations().forEach((a) => a.cancel());
         currFigRef.current?.getAnimations().forEach((a) => a.cancel());
       }, TRANSITION_MS + 170);
     },
-    [currIdx, isBusy]
+    [currTarget, isBusy]
+  );
+
+  const goPose = useCallback(
+    (targetPoseIdx: number, explicitDir?: 1 | -1) => {
+      navigateTo(currTarget.dressIdx, targetPoseIdx, explicitDir);
+    },
+    [currTarget.dressIdx, navigateTo]
+  );
+
+  const selectDress = useCallback(
+    (dressIdx: number) => {
+      setDressesOpen(false);
+      setPosesOpen(false);
+      navigateTo(dressIdx, 0, dressIdx >= currTarget.dressIdx ? 1 : -1);
+    },
+    [currTarget.dressIdx, navigateTo]
   );
 
   // Fullscreen toggle
@@ -506,19 +591,25 @@ export default function App() {
     });
   }, []);
 
+  const closeAllOverlays = useCallback(() => {
+    setDressesOpen(false);
+    setPosesOpen(false);
+    setDressMenuOpen(false);
+  }, []);
+
   // Keyboard navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setIndexOpen(false);
+        closeAllOverlays();
         return;
       }
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        go(currIdx + 1, 1);
+        goPose(currTarget.poseIdx + 1, 1);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        go(currIdx - 1, -1);
+        goPose(currTarget.poseIdx - 1, -1);
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -526,23 +617,23 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [currIdx, go, toggleFullscreen]);
+  }, [currTarget.poseIdx, goPose, toggleFullscreen, closeAllOverlays]);
 
-  // Wheel navigation
+  // Wheel navigation across poses of current dress
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
-      if (indexOpen) return;
+      if (dressesOpen || posesOpen) return;
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       if (Math.abs(delta) <= 18) return;
       const now = Date.now();
       if (now < wheelLockRef.current) return;
       wheelLockRef.current = now + 1300;
-      if (delta > 0) go(currIdx + 1, 1);
-      else go(currIdx - 1, -1);
+      if (delta > 0) goPose(currTarget.poseIdx + 1, 1);
+      else goPose(currTarget.poseIdx - 1, -1);
     };
     window.addEventListener('wheel', onWheel, { passive: true });
     return () => window.removeEventListener('wheel', onWheel);
-  }, [currIdx, go, indexOpen]);
+  }, [currTarget.poseIdx, goPose, dressesOpen, posesOpen]);
 
   // Parallax + custom cursor rAF loop
   useEffect(() => {
@@ -643,8 +734,9 @@ export default function App() {
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest('button, a, .index-overlay')) return;
-      if (indexOpen) return;
+      if (target?.closest('button, a, .index-overlay, .cur-menu')) return;
+      if (dressMenuOpen) setDressMenuOpen(false);
+      if (dressesOpen || posesOpen) return;
 
       const d = dragRef.current;
       d.active = true;
@@ -671,7 +763,7 @@ export default function App() {
 
       e.currentTarget.setPointerCapture?.(e.pointerId);
     },
-    [indexOpen]
+    [dressMenuOpen, dressesOpen, posesOpen]
   );
 
   const onStagePointerMove = useCallback(
@@ -735,8 +827,8 @@ export default function App() {
         cursorStateRef.current.label = '';
 
         if (Math.abs(dx) > 70) {
-          if (dx < 0) go(currIdx + 1, 1);
-          else go(currIdx - 1, -1);
+          if (dx < 0) goPose(currTarget.poseIdx + 1, 1);
+          else goPose(currTarget.poseIdx - 1, -1);
         } else if (activeFigInRef.current) {
           d.springing = true;
           const p = pointerNormRef.current;
@@ -753,38 +845,45 @@ export default function App() {
         }
       }
     },
-    [lens.active, currIdx, go]
+    [lens.active, currTarget.poseIdx, goPose]
   );
 
-  const currPose = POSES[currIdx];
+  const currDress: DressCollectionItem = DRESSES[currTarget.dressIdx];
+  const currPose: DressPose = currDress.poses[currTarget.poseIdx];
+  const nextDressIdx = (currTarget.dressIdx + 1) % DRESSES.length;
+  const nextDress: DressCollectionItem = DRESSES[nextDressIdx];
+  const nextDressCover = nextDress.poses[0];
+  const wordmarkDress = DRESSES[wordmarkDressIdx];
+  const infoDress = DRESSES[infoDressIdx];
 
   const getGeom = useCallback(
-    (idx: number) => {
-      const asset = assets[idx];
+    (pose: DressPose) => {
+      const asset = assets[pose.id];
       return computeFigureGeometry(vp.vw, vp.vh, asset.width, asset.height, asset.box);
     },
     [assets, vp.vw, vp.vh]
   );
 
-  // Background wordmark characters: "Mint Green Lace Maxi"
+  // Background wordmark characters for the selected dress
   const wordChars = useMemo(() => {
-    return DRESS_NAME.split('').map((ch, i) => ({
-      key: `wm-${i}-${ch}`,
+    return wordmarkDress.name.split('').map((ch, i) => ({
+      key: `wm-${wordmarkDress.id}-${i}-${ch}`,
       ch: ch === ' ' ? '\u00A0' : ch,
     }));
-  }, []);
+  }, [wordmarkDress]);
 
-  // Render a figure layer (no hotspot tabs on the model)
-  const renderLayer = (idx: number, isCurrent: boolean) => {
-    const pose = POSES[idx];
-    const asset = assets[idx];
-    const geom = getGeom(idx);
+  // Render a figure layer
+  const renderLayer = (target: { dressIdx: number; poseIdx: number }, isCurrent: boolean) => {
+    const dress = DRESSES[target.dressIdx];
+    const pose = dress.poses[target.poseIdx];
+    const asset = assets[pose.id];
+    const geom = getGeom(pose);
     const shadowW = geom.subjW * 1.25;
     const shadowH = shadowW * 0.16;
 
     return (
       <div
-        key={`layer-${idx}-${isCurrent ? 'curr' : 'prev'}`}
+        key={`layer-${pose.id}-${isCurrent ? 'curr' : 'prev'}`}
         ref={isCurrent ? currLayerRef : prevLayerRef}
         className="layer"
         style={{ zIndex: isCurrent ? 2 : 1 }}
@@ -803,9 +902,9 @@ export default function App() {
 
             <img
               src={asset.src}
-              alt={`${DRESS_NAME} — ${pose.poseTitle}`}
+              alt={`${dress.name} — ${pose.poseTitle}`}
               referrerPolicy="no-referrer"
-              className="fig-img"
+              className={`fig-img ${pose.matteMode === 'none' ? 'framed' : ''}`}
               style={{
                 left: `${geom.imgLeft}px`,
                 top: `${geom.imgTop}px`,
@@ -832,14 +931,17 @@ export default function App() {
     );
   };
 
-  // Counter reel digits
+  // Counter reel digits for current dress's poses
   const digit0 = Number(currPose.num[0]);
   const digit1 = Number(currPose.num[1]);
+  const totalPosesStr = String(currDress.poses.length).padStart(2, '0');
 
   // Magnifier lens geometry
-  const activeGeom = getGeom(currIdx);
-  const activeAsset = assets[currIdx];
+  const activeGeom = getGeom(currPose);
+  const activeAsset = assets[currPose.id];
   const lensZoom = 2.4;
+
+  const anyOverlayOpen = dressesOpen || posesOpen;
 
   return (
     <>
@@ -869,12 +971,12 @@ export default function App() {
 
         {/* Dress Pose Layers */}
         <div className="layers-wrap">
-          {prevIdx !== null && renderLayer(prevIdx, false)}
-          {renderLayer(currIdx, true)}
+          {prevTarget !== null && renderLayer(prevTarget, false)}
+          {renderLayer(currTarget, true)}
         </div>
 
         {/* Transition seam hairline */}
-        {prevIdx !== null && (
+        {prevTarget !== null && (
           <div ref={seamRef} className="seam" aria-hidden="true">
             <span className="seam-label">
               {currPose.num} — {currPose.poseTitle.toUpperCase()}
@@ -882,7 +984,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Minimal Top Navigation: only Libas o Lawn, Pose Index, and Fullscreen */}
+        {/* Top Navigation */}
         <nav className="nav" aria-label="Primary">
           <div className="brand-box">
             <span className="nav-mask">
@@ -892,7 +994,7 @@ export default function App() {
                 }}
                 type="button"
                 className="brand"
-                onClick={() => go(0, currIdx === 0 ? 1 : -1)}
+                onClick={() => navigateTo(0, 0, currTarget.dressIdx === 0 ? -1 : -1)}
               >
                 LIBAS O LAWN
               </button>
@@ -907,9 +1009,13 @@ export default function App() {
                 }}
                 type="button"
                 className="icon-btn"
-                aria-label="Open all poses"
+                aria-label="Open all poses for this dress"
                 data-cursor="Poses"
-                onClick={() => setIndexOpen(true)}
+                onClick={() => {
+                  setDressMenuOpen(false);
+                  setDressesOpen(false);
+                  setPosesOpen(true);
+                }}
               >
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
                   {[1, 5.5, 10].map((cy) =>
@@ -938,6 +1044,67 @@ export default function App() {
               </span>
             </button>
           </span>
+
+          {/* Right group: Quick Dress Picker + All Dresses Gallery */}
+          <div className="nav-right">
+            <div className="cur-wrap">
+              <span className="nav-mask">
+                <button
+                  ref={(el) => {
+                    navRefs.current[3] = el;
+                  }}
+                  type="button"
+                  className="u-link"
+                  data-cursor="Choose dress"
+                  onClick={() => setDressMenuOpen((o) => !o)}
+                  aria-expanded={dressMenuOpen}
+                >
+                  <span>
+                    Dresses ({currDress.num}/0{DRESSES.length})
+                  </span>
+                  <span className={`cur-caret ${dressMenuOpen ? 'open' : ''}`}>▾</span>
+                </button>
+              </span>
+              <div
+                className={`cur-menu ${dressMenuOpen ? 'open' : ''}`}
+                style={{ minWidth: '240px' }}
+              >
+                {DRESSES.map((d, i) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={`cur-opt ${i === currTarget.dressIdx ? 'active' : ''}`}
+                    onClick={() => selectDress(i)}
+                  >
+                    <span className="truncate pr-3">
+                      {d.num} · {d.name}
+                    </span>
+                    <span className="text-[#8b8b8b] text-[10.5px] shrink-0">
+                      {d.poses.length}p
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <span className="nav-mask">
+              <button
+                ref={(el) => {
+                  navRefs.current[4] = el;
+                }}
+                type="button"
+                className="u-link"
+                data-cursor="All dresses"
+                onClick={() => {
+                  setDressMenuOpen(false);
+                  setPosesOpen(false);
+                  setDressesOpen(true);
+                }}
+              >
+                Collection
+              </button>
+            </span>
+          </div>
         </nav>
 
         {/* Top-left Slide Counter */}
@@ -968,12 +1135,14 @@ export default function App() {
                 ))}
               </span>
             </span>
-            <span className="counter-total">/0{POSES.length}</span>
+            <span className="counter-total">/{totalPosesStr}</span>
           </div>
           <div ref={progTrackRef} className="prog-track">
             <div
               className="prog-fill"
-              style={{ transform: `scaleX(${(currIdx + 1) / POSES.length})` }}
+              style={{
+                transform: `scaleX(${(currTarget.poseIdx + 1) / currDress.poses.length})`,
+              }}
             />
           </div>
         </div>
@@ -984,7 +1153,7 @@ export default function App() {
           type="button"
           className="arrow-btn prev"
           aria-label="Previous pose"
-          onClick={() => go(currIdx - 1, -1)}
+          onClick={() => goPose(currTarget.poseIdx - 1, -1)}
         >
           <svg width="7" height="10" viewBox="0 0 7 10" fill="currentColor">
             <polygon points="7,0 0,5 7,10" />
@@ -996,7 +1165,7 @@ export default function App() {
           type="button"
           className="arrow-btn next"
           aria-label="Next pose"
-          onClick={() => go(currIdx + 1, 1)}
+          onClick={() => goPose(currTarget.poseIdx + 1, 1)}
         >
           <svg width="7" height="10" viewBox="0 0 7 10" fill="currentColor">
             <polygon points="0,0 7,5 0,10" />
@@ -1007,32 +1176,58 @@ export default function App() {
         <div className="info">
           <div className="info-title">
             <span className="line-mask">
-              <span ref={infoTitleRef}>{DRESS_NAME}</span>
+              <span ref={infoTitleRef}>{infoDress.name}</span>
             </span>
           </div>
         </div>
 
-        {/* Bottom-right Pose Mark */}
-        <div ref={markRef} className="collab-mark">
-          <div>MINT</div>
-          <div>GREEN</div>
-          <div>MAXI</div>
-        </div>
+        {/* Bottom-right Animated Next Dress Preview */}
+        <button
+          ref={markRef}
+          type="button"
+          className="next-dress-btn"
+          data-cursor="Next dress"
+          aria-label={`Switch to next dress: ${nextDress.name}`}
+          onClick={() => selectDress(nextDressIdx)}
+        >
+          <div className="next-dress-meta">
+            <span className="next-dress-kicker">
+              NEXT · {nextDress.num}
+              <span className="next-dress-arrow" aria-hidden="true">
+                ↗
+              </span>
+            </span>
+            <span className="next-dress-name">{nextDress.name}</span>
+            <span className="next-dress-poses">{nextDress.poses.length} poses</span>
+          </div>
+          <div className="next-dress-thumb">
+            <div key={nextDress.id} className="next-dress-thumb-wipe">
+              <img
+                src={assets[nextDressCover.id].src}
+                alt={`Next dress: ${nextDress.name}`}
+                referrerPolicy="no-referrer"
+              />
+            </div>
+            <span className="next-dress-sheen" aria-hidden="true" />
+          </div>
+        </button>
 
-        {/* Bottom-center Hint & Dots */}
+        {/* Bottom-center Hint & Dots for all poses of selected dress */}
         <div ref={hintRef} className="hint">
           <span className="hint-drag">
             <strong>DRAG</strong> TO BROWSE
           </span>
           <div className="dots">
-            {POSES.map((p, i) => (
+            {currDress.poses.map((p, i) => (
               <button
                 key={p.id}
                 type="button"
-                className={`dot-btn ${i === currIdx ? 'active' : ''}`}
+                className={`dot-btn ${i === currTarget.poseIdx ? 'active' : ''}`}
                 aria-label={`Jump to pose ${p.num}`}
                 data-cursor={p.num}
-                onClick={() => go(i, i > currIdx ? 1 : -1)}
+                onClick={() =>
+                  goPose(i, i > currTarget.poseIdx ? 1 : -1)
+                }
               >
                 <span className="dot-bar" />
               </button>
@@ -1052,7 +1247,7 @@ export default function App() {
             <div className="lens-circle">
               <img
                 src={activeAsset.src}
-                alt="Macro lace detail zoom"
+                alt="Macro dress detail zoom"
                 referrerPolicy="no-referrer"
                 style={{
                   position: 'absolute',
@@ -1072,27 +1267,39 @@ export default function App() {
 
       {/* Scrim */}
       <div
-        className={`scrim ${indexOpen ? 'open' : ''}`}
-        onClick={() => setIndexOpen(false)}
+        className={`scrim ${anyOverlayOpen ? 'open' : ''}`}
+        onClick={closeAllOverlays}
       />
 
-      {/* Pose Index Overlay */}
+      {/* Current Dress Poses Index Overlay */}
       <section
-        className={`index-overlay ${indexOpen ? 'open' : ''}`}
-        aria-label="Dress poses index"
+        className={`index-overlay ${posesOpen ? 'open' : ''}`}
+        aria-label="Current dress poses"
       >
         <div
           className="flex items-center justify-between py-6 flex-shrink-0"
           style={{ paddingLeft: 'var(--pad)', paddingRight: 'var(--pad)' }}
         >
-          <span className="text-[12px] font-medium tracking-[0.06em] uppercase text-[#0d0d0d]">
-            {DRESS_NAME} — Five Studio Views
-          </span>
+          <div className="flex items-center gap-6">
+            <span className="text-[12px] font-medium tracking-[0.06em] uppercase text-[#0d0d0d]">
+              {currDress.name} — {currDress.poses.length} Studio Poses
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setPosesOpen(false);
+                setDressesOpen(true);
+              }}
+              className="u-link text-[12px] text-[#8b8b8b]"
+            >
+              Switch dress ({DRESSES.length}) →
+            </button>
+          </div>
           <button
             type="button"
             className="close-round"
-            aria-label="Close index"
-            onClick={() => setIndexOpen(false)}
+            aria-label="Close poses view"
+            onClick={() => setPosesOpen(false)}
           >
             ×
           </button>
@@ -1103,16 +1310,18 @@ export default function App() {
           style={{ paddingLeft: 'var(--pad)', paddingRight: 'var(--pad)' }}
         >
           <div className="index-grid">
-            {POSES.map((pose, i) => {
-              const active = i === currIdx;
+            {currDress.poses.map((pose, i) => {
+              const active = i === currTarget.poseIdx;
               return (
                 <button
                   key={pose.id}
                   type="button"
-                  data-cursor="View"
+                  data-cursor="View pose"
                   onClick={() => {
-                    setIndexOpen(false);
-                    if (i !== currIdx) go(i, i > currIdx ? 1 : -1);
+                    setPosesOpen(false);
+                    if (i !== currTarget.poseIdx) {
+                      goPose(i, i > currTarget.poseIdx ? 1 : -1);
+                    }
                   }}
                   className={`index-card text-left flex flex-col min-h-0 p-2 rounded-[2px] transition-opacity duration-300 ${
                     active ? 'outline outline-1 outline-[#0d0d0d]' : ''
@@ -1120,8 +1329,8 @@ export default function App() {
                 >
                   <div className="index-card-media w-full">
                     <img
-                      src={assets[i].src}
-                      alt={`${DRESS_NAME} — ${pose.poseTitle}`}
+                      src={assets[pose.id].src}
+                      alt={`${currDress.name} — ${pose.poseTitle}`}
                       referrerPolicy="no-referrer"
                       style={{ animationDelay: `${i * 70}ms` }}
                     />
@@ -1134,8 +1343,73 @@ export default function App() {
                       <div className="text-[12.5px] font-medium text-[#0d0d0d]">
                         {pose.poseTitle}
                       </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* All 7 Dresses Collection Overlay */}
+      <section
+        className={`index-overlay ${dressesOpen ? 'open' : ''}`}
+        aria-label="All dresses collection"
+      >
+        <div
+          className="flex items-center justify-between py-6 flex-shrink-0"
+          style={{ paddingLeft: 'var(--pad)', paddingRight: 'var(--pad)' }}
+        >
+          <span className="text-[12px] font-medium tracking-[0.06em] uppercase text-[#0d0d0d]">
+            Libas o Lawn — Choose a dress to view all poses ({DRESSES.length})
+          </span>
+          <button
+            type="button"
+            className="close-round"
+            aria-label="Close collection"
+            onClick={() => setDressesOpen(false)}
+          >
+            ×
+          </button>
+        </div>
+
+        <div
+          className="flex-1 min-h-0 flex flex-col pb-8"
+          style={{ paddingLeft: 'var(--pad)', paddingRight: 'var(--pad)' }}
+        >
+          <div className="index-grid">
+            {DRESSES.map((dress, i) => {
+              const active = i === currTarget.dressIdx;
+              const coverPose = dress.poses[0];
+              return (
+                <button
+                  key={dress.id}
+                  type="button"
+                  data-cursor={`${dress.poses.length} poses`}
+                  onClick={() => selectDress(i)}
+                  className={`index-card text-left flex flex-col min-h-0 p-2 rounded-[2px] transition-opacity duration-300 ${
+                    active ? 'outline outline-1 outline-[#0d0d0d]' : ''
+                  }`}
+                >
+                  <div className="index-card-media w-full">
+                    <img
+                      src={assets[coverPose.id].src}
+                      alt={dress.name}
+                      referrerPolicy="no-referrer"
+                      style={{ animationDelay: `${i * 55}ms` }}
+                    />
+                  </div>
+                  <div className="mt-3 flex items-baseline justify-between gap-2">
+                    <span className="text-[26px] font-extralight tracking-[-0.04em] leading-none">
+                      {dress.num}
+                    </span>
+                    <div className="text-right min-w-0">
+                      <div className="text-[12.5px] font-medium text-[#0d0d0d] truncate">
+                        {dress.name}
+                      </div>
                       <div className="text-[11px] text-[#8b8b8b]">
-                        {pose.poseDetail}
+                        {dress.poses.length} poses
                       </div>
                     </div>
                   </div>
