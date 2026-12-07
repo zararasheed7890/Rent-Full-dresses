@@ -22,10 +22,10 @@ interface FigGeom {
   feetY: number;
 }
 
-const EASE = 'cubic-bezier(0.77, 0, 0.18, 1)';
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 const OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const EXIT = 'cubic-bezier(0.7, 0, 0.84, 0)';
-const TRANSITION_MS = 1150;
+const TRANSITION_MS = 480;
 
 function computeFigureGeometry(
   vw: number,
@@ -380,7 +380,7 @@ export default function App() {
   const fitWordmark = useCallback(() => {
     const el = wordmarkRef.current;
     if (!el) return;
-    const baseSize = Math.max(120, Math.min(420, vp.vw * 0.21));
+    const baseSize = Math.max(64, Math.min(400, vp.vw * 0.21));
     el.style.fontSize = `${baseSize}px`;
     const maxW = vp.vw * (isFs ? 1.25 : 0.94);
     const measured = el.scrollWidth;
@@ -419,7 +419,7 @@ export default function App() {
       setPrevTarget(currTarget);
       setCurrTarget({ dressIdx: dIdx, poseIdx: pIdx });
 
-      // Wordmark roll (full swap when dress changes, gentle wave when pose changes)
+      // Wordmark roll (full swap when dress changes, gentle pulse when pose changes)
       if (wordmarkRef.current) {
         const chars = wordmarkRef.current.querySelectorAll<HTMLElement>('.ch > i');
         chars.forEach((el, idx) => {
@@ -428,7 +428,7 @@ export default function App() {
               { transform: 'translateY(0)' },
               { transform: `translateY(${dir === 1 ? -105 : 105}%)` },
             ],
-            { duration: 480, delay: idx * 12, easing: EXIT, fill: 'both' }
+            { duration: 220, delay: idx * 6, easing: EXIT, fill: 'both' }
           );
         });
         window.setTimeout(() => {
@@ -442,16 +442,16 @@ export default function App() {
                   { transform: `translateY(${dir === 1 ? 105 : -105}%)` },
                   { transform: 'translateY(0)' },
                 ],
-                { duration: 840, delay: idx * 18, easing: OUT, fill: 'both' }
+                { duration: 380, delay: idx * 8, easing: OUT, fill: 'both' }
               );
             });
           });
-        }, 420);
+        }, 200);
       } else if (dressChanged) {
         setWordmarkDressIdx(dIdx);
       }
 
-      // Bottom-left title + bottom-right mark swap when switching dresses
+      // Bottom-left title + bottom-right card swap when switching dresses
       if (dressChanged) {
         if (infoTitleRef.current) {
           infoTitleRef.current.animate(
@@ -459,7 +459,7 @@ export default function App() {
               { transform: 'translateY(0)' },
               { transform: `translateY(${dir === 1 ? -110 : 110}%)` },
             ],
-            { duration: 420, easing: EXIT, fill: 'both' }
+            { duration: 200, easing: EXIT, fill: 'both' }
           );
           window.setTimeout(() => {
             setInfoDressIdx(dIdx);
@@ -469,10 +469,10 @@ export default function App() {
                   { transform: `translateY(${dir === 1 ? 110 : -110}%)` },
                   { transform: 'translateY(0)' },
                 ],
-                { duration: 760, easing: OUT, fill: 'both' }
+                { duration: 360, easing: OUT, fill: 'both' }
               );
             });
-          }, 450);
+          }, 210);
         } else {
           setInfoDressIdx(dIdx);
         }
@@ -480,12 +480,12 @@ export default function App() {
         if (markRef.current) {
           markRef.current.animate(
             [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 100% 0)' }],
-            { duration: 450, easing: EXIT, fill: 'both' }
+            { duration: 200, easing: EXIT, fill: 'both' }
           ).onfinish = () => {
             if (markRef.current) {
               markRef.current.animate(
                 [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }],
-                { duration: 650, easing: OUT, fill: 'both' }
+                { duration: 360, easing: OUT, fill: 'both' }
               );
             }
           };
@@ -497,38 +497,40 @@ export default function App() {
           const fromClip = dir === 1 ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)';
           currLayerRef.current.animate(
             [{ clipPath: fromClip }, { clipPath: 'inset(0 0 0 0)' }],
-            { duration: TRANSITION_MS, easing: EASE, fill: 'both' }
+            { duration: TRANSITION_MS, easing: OUT, fill: 'both' }
           );
         }
         if (prevLayerRef.current) {
           const toClip = dir === 1 ? 'inset(0 100% 0 0)' : 'inset(0 0 0 100%)';
           prevLayerRef.current.animate(
-            [{ clipPath: 'inset(0 0 0 0)' }, { clipPath: toClip }],
-            { duration: TRANSITION_MS, easing: EASE, fill: 'both' }
+            [
+              { clipPath: 'inset(0 0 0 0)', opacity: 1 },
+              { clipPath: toClip, opacity: 0 },
+            ],
+            { duration: Math.round(TRANSITION_MS * 0.72), easing: OUT, fill: 'both' }
           );
         }
         if (currFigRef.current) {
           currFigRef.current.animate(
             [
               {
-                transform: `translateX(${dir * 16}vw) scale(1.06)`,
-                filter: 'blur(6px)',
+                transform: `translateX(${dir * 6}vw) scale(1.02)`,
               },
-              { transform: 'translateX(0) scale(1)', filter: 'blur(0px)' },
+              { transform: 'translateX(0) scale(1)' },
             ],
-            { duration: TRANSITION_MS + 150, easing: EASE, fill: 'both' }
+            { duration: TRANSITION_MS, easing: OUT, fill: 'both' }
           );
         }
         if (prevFigRef.current) {
           prevFigRef.current.animate(
             [
-              { transform: 'translateX(0) scale(1)', filter: 'blur(0px)' },
+              { transform: 'translateX(0) scale(1)', opacity: 1 },
               {
-                transform: `translateX(${-dir * 22}vw) scale(0.94)`,
-                filter: 'blur(4px)',
+                transform: `translateX(${-dir * 8}vw) scale(0.97)`,
+                opacity: 0,
               },
             ],
-            { duration: TRANSITION_MS, easing: EASE, fill: 'both' }
+            { duration: Math.round(TRANSITION_MS * 0.65), easing: EXIT, fill: 'both' }
           );
         }
         if (seamRef.current) {
@@ -539,7 +541,7 @@ export default function App() {
               { transform: `translateX(${startX})` },
               { transform: `translateX(${endX})` },
             ],
-            { duration: TRANSITION_MS, easing: EASE, fill: 'both' }
+            { duration: TRANSITION_MS, easing: OUT, fill: 'both' }
           );
         }
       });
@@ -549,7 +551,7 @@ export default function App() {
         setIsBusy(false);
         currLayerRef.current?.getAnimations().forEach((a) => a.cancel());
         currFigRef.current?.getAnimations().forEach((a) => a.cancel());
-      }, TRANSITION_MS + 170);
+      }, TRANSITION_MS + 20);
     },
     [currTarget, isBusy]
   );
@@ -627,7 +629,7 @@ export default function App() {
       if (Math.abs(delta) <= 18) return;
       const now = Date.now();
       if (now < wheelLockRef.current) return;
-      wheelLockRef.current = now + 1300;
+      wheelLockRef.current = now + 540;
       if (delta > 0) goPose(currTarget.poseIdx + 1, 1);
       else goPose(currTarget.poseIdx - 1, -1);
     };
@@ -864,9 +866,9 @@ export default function App() {
     [assets, vp.vw, vp.vh]
   );
 
-  // Background wordmark characters for the selected dress
+  // Background wordmark characters for the selected dress occasion
   const wordChars = useMemo(() => {
-    return wordmarkDress.name.split('').map((ch, i) => ({
+    return wordmarkDress.occasion.split('').map((ch, i) => ({
       key: `wm-${wordmarkDress.id}-${i}-${ch}`,
       ch: ch === ' ' ? '\u00A0' : ch,
     }));
@@ -1067,7 +1069,7 @@ export default function App() {
               </span>
               <div
                 className={`cur-menu ${dressMenuOpen ? 'open' : ''}`}
-                style={{ minWidth: '240px' }}
+                style={{ minWidth: '275px' }}
               >
                 {DRESSES.map((d, i) => (
                   <button
@@ -1077,7 +1079,7 @@ export default function App() {
                     onClick={() => selectDress(i)}
                   >
                     <span className="truncate pr-3">
-                      {d.num} · {d.name}
+                      {d.num} · {d.occasion} ({d.name})
                     </span>
                     <span className="text-[#8b8b8b] text-[10.5px] shrink-0">
                       {d.poses.length}p
@@ -1187,7 +1189,7 @@ export default function App() {
           type="button"
           className="next-dress-btn"
           data-cursor="Next dress"
-          aria-label={`Switch to next dress: ${nextDress.name}`}
+          aria-label={`Switch to next dress: ${nextDress.occasion} (${nextDress.name})`}
           onClick={() => selectDress(nextDressIdx)}
         >
           <div className="next-dress-meta">
@@ -1197,7 +1199,7 @@ export default function App() {
                 ↗
               </span>
             </span>
-            <span className="next-dress-name">{nextDress.name}</span>
+            <span className="next-dress-name">{nextDress.occasion}</span>
             <span className="next-dress-poses">{nextDress.poses.length} poses</span>
           </div>
           <div className="next-dress-thumb">
@@ -1208,7 +1210,6 @@ export default function App() {
                 referrerPolicy="no-referrer"
               />
             </div>
-            <span className="next-dress-sheen" aria-hidden="true" />
           </div>
         </button>
 
@@ -1323,8 +1324,8 @@ export default function App() {
                       goPose(i, i > currTarget.poseIdx ? 1 : -1);
                     }
                   }}
-                  className={`index-card text-left flex flex-col min-h-0 p-2 rounded-[2px] transition-opacity duration-300 ${
-                    active ? 'outline outline-1 outline-[#0d0d0d]' : ''
+                  className={`index-card text-left flex flex-col min-h-0 p-2 transition-opacity duration-300 ${
+                    active ? 'opacity-100' : 'opacity-80 hover:opacity-100'
                   }`}
                 >
                   <div className="index-card-media w-full">
@@ -1332,10 +1333,10 @@ export default function App() {
                       src={assets[pose.id].src}
                       alt={`${currDress.name} — ${pose.poseTitle}`}
                       referrerPolicy="no-referrer"
-                      style={{ animationDelay: `${i * 70}ms` }}
+                      style={{ animationDelay: `${i * 45}ms` }}
                     />
                   </div>
-                  <div className="mt-3 flex items-baseline justify-between gap-2">
+                  <div className={`mt-3 pt-2 flex items-baseline justify-between gap-2 border-t ${active ? 'border-[#0d0d0d]' : 'border-black/10'}`}>
                     <span className="text-[28px] font-extralight tracking-[-0.04em] leading-none">
                       {pose.num}
                     </span>
@@ -1388,8 +1389,8 @@ export default function App() {
                   type="button"
                   data-cursor={`${dress.poses.length} poses`}
                   onClick={() => selectDress(i)}
-                  className={`index-card text-left flex flex-col min-h-0 p-2 rounded-[2px] transition-opacity duration-300 ${
-                    active ? 'outline outline-1 outline-[#0d0d0d]' : ''
+                  className={`index-card text-left flex flex-col min-h-0 p-2 transition-opacity duration-300 ${
+                    active ? 'opacity-100' : 'opacity-80 hover:opacity-100'
                   }`}
                 >
                   <div className="index-card-media w-full">
@@ -1397,19 +1398,19 @@ export default function App() {
                       src={assets[coverPose.id].src}
                       alt={dress.name}
                       referrerPolicy="no-referrer"
-                      style={{ animationDelay: `${i * 55}ms` }}
+                      style={{ animationDelay: `${i * 40}ms` }}
                     />
                   </div>
-                  <div className="mt-3 flex items-baseline justify-between gap-2">
+                  <div className={`mt-3 pt-2 flex items-baseline justify-between gap-2 border-t ${active ? 'border-[#0d0d0d]' : 'border-black/10'}`}>
                     <span className="text-[26px] font-extralight tracking-[-0.04em] leading-none">
                       {dress.num}
                     </span>
                     <div className="text-right min-w-0">
                       <div className="text-[12.5px] font-medium text-[#0d0d0d] truncate">
-                        {dress.name}
+                        {dress.occasion}
                       </div>
-                      <div className="text-[11px] text-[#8b8b8b]">
-                        {dress.poses.length} poses
+                      <div className="text-[11px] text-[#8b8b8b] truncate">
+                        {dress.name} · {dress.poses.length}p
                       </div>
                     </div>
                   </div>

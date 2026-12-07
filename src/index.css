@@ -680,21 +680,18 @@ body.fs .next-dress-btn {
 
 .next-dress-thumb {
   position: relative;
-  width: 74px;
-  height: 100px;
-  border-radius: 3px;
+  width: 78px;
+  height: 108px;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 45%, #f5f5f5 0%, #dedede 100%);
-  border: 1px solid rgba(0, 0, 0, 0.14);
-  box-shadow: 0 14px 32px -14px rgba(0, 0, 0, 0.28);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   flex-shrink: 0;
-  transition: transform 0.55s var(--out), border-color 0.35s var(--out), box-shadow 0.55s var(--out);
+  transition: transform 0.45s var(--out);
 }
 
 .next-dress-btn:hover .next-dress-thumb {
-  transform: translateY(-4px) scale(1.03);
-  border-color: rgba(0, 0, 0, 0.36);
-  box-shadow: 0 20px 38px -14px rgba(0, 0, 0, 0.36);
+  transform: translateY(-4px) scale(1.04);
 }
 
 .next-dress-btn:active .next-dress-thumb {
@@ -704,7 +701,7 @@ body.fs .next-dress-btn {
 .next-dress-thumb-wipe {
   position: absolute;
   inset: 0;
-  animation: nextThumbWipe 0.78s var(--ease) both;
+  animation: nextThumbWipe 0.48s var(--out) both;
 }
 
 @keyframes nextThumbWipe {
@@ -1229,7 +1226,7 @@ body.fs .hint {
 .index-card-media {
   position: relative;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 45%, #f1f1f1, #dedede);
+  background: transparent;
   flex: 1;
   min-height: 0;
 }
@@ -1238,12 +1235,12 @@ body.fs .hint {
   position: absolute;
   bottom: 0;
   left: 50%;
-  height: 112%;
+  height: 100%;
   width: auto;
   max-width: none;
   transform: translateX(-50%);
   object-fit: contain;
-  transition: transform 0.65s var(--out);
+  transition: transform 0.48s var(--out);
 }
 
 .index-card:hover .index-card-media img {

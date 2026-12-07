@@ -13,6 +13,7 @@ export interface DressCollectionItem {
   id: string;
   num: string;
   name: string;
+  occasion: string;
   markLines: [string, string, string];
   poses: DressPose[];
 }
@@ -22,7 +23,8 @@ export const DRESSES: DressCollectionItem[] = [
     id: 'mint-green-lace-maxi',
     num: '01',
     name: 'Mint Green Lace Maxi',
-    markLines: ['MINT', 'GREEN', 'MAXI'],
+    occasion: 'Farewell Eve',
+    markLines: ['FAREWELL', 'EVE', 'MAXI'],
     poses: [
       {
         id: 'mint-01',
@@ -70,7 +72,8 @@ export const DRESSES: DressCollectionItem[] = [
     id: 'rose-blush-floral-gown',
     num: '02',
     name: 'Rose Blush Floral Gown',
-    markLines: ['ROSE', 'BLUSH', 'GOWN'],
+    occasion: 'Nikkah Day',
+    markLines: ['NIKKAH', 'DAY', 'GOWN'],
     poses: [
       {
         id: 'rose-01',
@@ -94,7 +97,8 @@ export const DRESSES: DressCollectionItem[] = [
     id: 'midnight-navy-gold-gown',
     num: '03',
     name: 'Midnight Navy Gold Gown',
-    markLines: ['NAVY', 'GOLD', 'GOWN'],
+    occasion: 'Barat Day',
+    markLines: ['BARAT', 'DAY', 'GOWN'],
     poses: [
       {
         id: 'navy-01',
@@ -118,7 +122,8 @@ export const DRESSES: DressCollectionItem[] = [
     id: 'plum-velvet-sequin-gown',
     num: '04',
     name: 'Plum Velvet Sequin Gown',
-    markLines: ['PLUM', 'VELVET', 'COAT'],
+    occasion: 'Valima Day',
+    markLines: ['VALIMA', 'DAY', 'GOWN'],
     poses: [
       {
         id: 'plum-01',
@@ -142,7 +147,8 @@ export const DRESSES: DressCollectionItem[] = [
     id: 'onyx-angrakha-maxi',
     num: '05',
     name: 'Onyx Angrakha Maxi',
-    markLines: ['ONYX', 'GOTA', 'MAXI'],
+    occasion: 'Dawat',
+    markLines: ['DAWAT', 'EDITION', 'MAXI'],
     poses: [
       {
         id: 'onyx-01',
@@ -166,7 +172,8 @@ export const DRESSES: DressCollectionItem[] = [
     id: 'taupe-gold-brocade-gown',
     num: '06',
     name: 'Taupe Gold Brocade Gown',
-    markLines: ['TAUPE', 'BROCADE', 'GOWN'],
+    occasion: 'Mehndi',
+    markLines: ['MEHNDI', 'EDITION', 'GOWN'],
     poses: [
       {
         id: 'taupe-01',
@@ -190,7 +197,8 @@ export const DRESSES: DressCollectionItem[] = [
     id: 'noir-gold-floral-gown',
     num: '07',
     name: 'Noir Gold Floral Gown',
-    markLines: ['NOIR', 'FLORAL', 'GOWN'],
+    occasion: 'Bridal Shower',
+    markLines: ['BRIDAL', 'SHOWER', 'GOWN'],
     poses: [
       {
         id: 'noir-01',
